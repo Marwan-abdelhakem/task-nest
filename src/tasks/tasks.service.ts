@@ -1,38 +1,41 @@
-import { Injectable } from '@nestjs/common';
-import { Task, TaskStatus } from './task.model';
-import { v4 as uuid } from 'uuid';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Task } from './task.entity';
+import { CreateTaskDto } from './dto/create-task.dto';
 
 @Injectable()
 export class TasksService {
-    private tasks: Task[] = [];
+    constructor(
+        @InjectRepository(Task)
+        private tasksRepository: Repository<Task>,
+    ) { }
 
-    findAll(): Task[] {
-        return this.tasks;
+
+    async getAllTasks(): Promise<Task[]> {
+        return await this.tasksRepository.find();
     }
 
-    findOne(id: string): Task {
-        return this.tasks.find((task) => task.id === id);
+    async getTaskById(id: string): Promise<Task> {
+        const found = await this.tasksRepository.findOneBy({ id });
+
+        if (!found) {
+            throw new NotFoundException(`not founded`);
+        }
+
+        return found;
     }
 
-    create(title: string, description: string): Task {
-        const task: Task = {
-            id: uuid(),
+    async createTask(createTaskDto: CreateTaskDto): Promise<Task> {
+        const { title, description } = createTaskDto;
+
+        const task = this.tasksRepository.create({
             title,
             description,
-            status: TaskStatus.OPEN,
-        };
-        this.tasks.push(task);
-        return task;
-    }
+            status: 'OPEN',
+        });
 
-    // ضيف دي كمان عشان تكمل الـ CRUD
-    updateStatus(id: string, status: TaskStatus): Task {
-        const task = this.findOne(id);
-        task.status = status;
+        await this.tasksRepository.save(task);
         return task;
-    }
-
-    remove(id: string): void {
-        this.tasks = this.tasks.filter((task) => task.id !== id);
     }
 }
